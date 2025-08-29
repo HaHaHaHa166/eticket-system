@@ -1,212 +1,282 @@
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>E-Ticket System</title>
-  <style>
-    body {
-      font-family: Arial, sans-serif;
-      margin: 20px;
-    }
-    .seat {
-      display: inline-block;
-      width: 30px;
-      height: 30px;
-      margin: 5px;
-      text-align: center;
-      line-height: 30px;
-      border: 1px solid #000;
-      cursor: pointer;
-    }
-    .selected { background-color: green; color: white; }
-    .occupied { background-color: red; color: white; cursor: not-allowed; }
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+        .seat {
+            display: inline-block;
+            width: 30px;
+            height: 30px;
+            margin: 5px;
+            text-align: center;
+            line-height: 30px;
+            border: 1px solid #000;
+            cursor: pointer;
+        }
+        .selected { background-color: green; color: white; }
+        .occupied { background-color: red; color: white; cursor: not-allowed; }
+    </style>
 </head>
 <body>
-  <h1>🎟 Book Your Ticket</h1>
+    <h1>Ticket Booking For Cinema</h1>
 
-  <!-- Destination Dropdown -->
-  <label>Destination:
-    <select id="destination" required></select>
-  </label>
-  <br><br>
+    <label>Name:
+        <input type="text" id="name" required>
+    </label>
+    <br><br>
 
-  <!-- Date/Time + Price Dropdown -->
-  <label>Date & Time + Price:
-    <select id="timePrice" required></select>
-  </label>
-  <br><br>
+    <label>Event:
+        <select id="event" required></select>
+    </label>
+    <br><br>
 
-  <!-- Name Input -->
-  <label>Name:
-    <input type="text" id="name" required>
-  </label>
-  <br><br>
+    <label>Venue:
+        <select id="venue" required></select>
+    </label>
+    <br><br>
 
-  <!-- Seat Map -->
-  <h3>Select Seat:</h3>
-  <div id="seatMap"></div>
-  <br>
+    <label>Date & Time + Price:
+        <select id="timePrice" required></select>
+    </label>
+    <br><br>
 
-  <button id="bookBtn">Book Ticket</button>
+    <label>Number of Tickets:
+        <input type="number" id="quantity" value="1" min="1">
+    </label>
+    <br><br>
+    
+    <label>
+    <input type="checkbox" id="isVIP"> VIP Access
+    </label>
+    <br><br>
 
-  <h2>🎫 Your Tickets</h2>
-  <ul id="ticketList"></ul>
+    <p><strong>Total Price:</strong> RM <span id="totalPrice">0</span></p>
 
-  <script>
-    let selectedSeat = null;
-    let destinations = {};
+    <h3>Select Seat:</h3>
+    <div id="seatMap"></div>
+    <br>
 
-    // Build seat map
-    function buildSeatMap() {
-      const seatMap = document.getElementById('seatMap');
-      seatMap.innerHTML = '';
-      for (let row = 1; row <= 3; row++) {
-        for (let col = 1; col <= 5; col++) {
-          const seat = document.createElement('div');
-          seat.className = 'seat';
-          seat.textContent = row + '' + col;
-          seat.onclick = () => selectSeat(seat);
-          seatMap.appendChild(seat);
+    <button id="bookBtn">Book Ticket</button>
+
+    <h2>Booking Ticket</h2>
+    <ul id="ticketList"></ul>
+
+    <script>
+        let events = {};
+        let selectedSeat = null;
+
+        function buildSeatMap() {
+            const seatMap = document.getElementById('seatMap');
+            seatMap.innerHTML = '';
+            for (let row = 1; row <= 3; row++) {
+                for (let col = 1; col <= 5; col++) {
+                    const seat = document.createElement('div');
+                    seat.className = 'seat';
+                    seat.textContent = row + '' + col;
+                    seat.onclick = () => selectSeat(seat);
+                    seatMap.appendChild(seat);
+                }
+                seatMap.appendChild(document.createElement('br'));
+            }
         }
-        seatMap.appendChild(document.createElement('br'));
-      }
-    }
 
-    function selectSeat(seat) {
-      if (seat.classList.contains('occupied')) return;
+        function selectSeat(seat) {
+            if (seat.classList.contains('occupied')) return;
+            document.querySelectorAll('.seat').forEach(s => s.classList.remove('selected'));
+            seat.classList.add('selected');
+            selectedSeat = seat.textContent;
+        }
 
-      document.querySelectorAll('.seat').forEach(s => s.classList.remove('selected'));
-      seat.classList.add('selected');
-      selectedSeat = seat.textContent;
-    }
+        async function loadEvents() {
+            const res = await fetch('/events');
+            events = await res.json();
 
-    // Load destinations from backend
-    async function loadDestinations() {
-      const res = await fetch('/destinations');
-      destinations = await res.json();
+            const eventSelect = document.getElementById('event');
+            eventSelect.innerHTML = '<option value="">-- Choose Event --</option>';
 
-      const destinationSelect = document.getElementById('destination');
-      destinationSelect.innerHTML = '<option value="">-- Choose Destination --</option>';
+            Object.keys(events).forEach(eventName => {
+                const option = document.createElement('option');
+                option.value = eventName;
+                option.textContent = eventName;
+                eventSelect.appendChild(option);
+            });
+        }
 
-      Object.keys(destinations).forEach(dest => {
-        const option = document.createElement('option');
-        option.value = dest;
-        option.textContent = dest;
-        destinationSelect.appendChild(option);
-      });
-    }
+        document.getElementById('event').addEventListener('change', function() {
+            const selectedEvent = this.value;
+            const venueSelect = document.getElementById('venue');
+            venueSelect.innerHTML = '<option value="">-- Choose Venue --</option>';
 
-    // Destination change
-    document.getElementById('destination').addEventListener('change', function() {
-      const selected = this.value;
-      const timePriceSelect = document.getElementById('timePrice');
-      timePriceSelect.innerHTML = '';
+            if (events[selectedEvent]) {
+                Object.keys(events[selectedEvent]).forEach(venueName => {
+                    const option = document.createElement('option');
+                    option.value = venueName;
+                    option.textContent = venueName;
+                    venueSelect.appendChild(option);
+                });
+            }
 
-      if (destinations[selected]) {
-        destinations[selected].forEach(slot => {
-          const option = document.createElement('option');
-          option.value = JSON.stringify(slot);
-          option.textContent = `${slot.datetime} - RM ${slot.price}`;
-          timePriceSelect.appendChild(option);
+            document.getElementById('timePrice').innerHTML = '';
+            buildSeatMap();
+            loadTickets();
         });
-      }
 
-      selectedSeat = null;
-      buildSeatMap();
-      loadTickets();
-    });
+        document.getElementById('venue').addEventListener('change', function() {
+            const selectedEvent = document.getElementById('event').value;
+            const selectedVenue = this.value;
+            const timePriceSelect = document.getElementById('timePrice');
+            timePriceSelect.innerHTML = '';
 
-    // Time/Price change
-    document.getElementById('timePrice').addEventListener('change', function() {
-      selectedSeat = null;
-      buildSeatMap();
-      loadTickets();
-    });
+            if (events[selectedEvent] && events[selectedEvent][selectedVenue]) {
+                events[selectedEvent][selectedVenue].forEach(show => {
+                    const option = document.createElement('option');
+                    option.value = JSON.stringify(show);
+                    option.textContent = `${show.datetime} - RM ${show.price}`;
+                    timePriceSelect.appendChild(option);
+                });
+            }
+            buildSeatMap();
+            loadTickets();
+            updateTotalPrice();
+        });
 
-    // Book ticket
-    document.getElementById('bookBtn').addEventListener('click', async () => {
-      const name = document.getElementById('name').value;
-      const destination = document.getElementById('destination').value;
-      const slot = document.getElementById('timePrice').value;
+        document.getElementById('timePrice').addEventListener('change', function() {
+            buildSeatMap();
+            loadTickets();
+            updateTotalPrice(); // 🔹 recalc
+        });
 
-      if (!name || !destination || !slot || !selectedSeat) {
-        alert('Please fill all fields and select a seat!');
-        return;
-      }
+        document.getElementById('quantity').addEventListener('input', updateTotalPrice); // 🔹 new listener
 
-      const parsedSlot = JSON.parse(slot);
+        function updateTotalPrice() {
+            const show = document.getElementById('timePrice').value;
+            const qty = parseInt(document.getElementById('quantity').value) || 1;
+            const isVIP = document.getElementById('isVIP').checked;
 
-      const res = await fetch('/tickets', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name,
-          destination,
-          datetime: parsedSlot.datetime,
-          price: parsedSlot.price,
-          seat: selectedSeat
-        })
-      });
+            if (show) {
+                const parsedShow = JSON.parse(show);
+                let total = parsedShow.price * qty;
+                if (isVIP) {
+                    total += 20 * qty; // ✅ VIP fee
+                }
+                document.getElementById('totalPrice').textContent = total;
+            } else {
+                document.getElementById('totalPrice').textContent = 0;
+            }
+        }
 
-      const ticket = await res.json();
-      if (ticket.error) {
-        alert(ticket.error);
-        return;
-      }
+        document.getElementById('bookBtn').addEventListener('click', async () => {
+            const name = document.getElementById('name').value;
+            const event = document.getElementById('event').value;
+            const venue = document.getElementById('venue').value;
+            const show = document.getElementById('timePrice').value;
+            const qty = parseInt(document.getElementById('quantity').value) || 1;
+            const isVIP = document.getElementById('isVIP').checked;
 
-      alert(`Ticket booked successfully!\n\nID: ${ticket.id}\nName: ${ticket.name}\nSeat: ${ticket.seat}`);
+            if (!name || !event || !venue || !show || !selectedSeat) {
+                alert('Please fill all fields and select a seat!');
+                return;
+            }
 
-      // Immediately mark seat as occupied
-      const seatEl = [...document.querySelectorAll('.seat')]
-        .find(s => s.textContent === ticket.seat);
-      if (seatEl) {
-        seatEl.classList.remove('selected');
-        seatEl.classList.add('occupied');
-      }
+            const parsedShow = JSON.parse(show);
+            let total = parsedShow.price * qty;
+            if (isVIP) {
+                total += 20 * qty;
+            }
 
-      loadTickets();
-    });
+            const confirmBooking = confirm(
+                `Please confirm your booking:\n\n` +
+                `Name: ${name}\n` +
+                `Event: ${event}\n` +
+                `Venue: ${venue}\n` +
+                `Date & Time: ${parsedShow.datetime}\n` +
+                `Seat: ${selectedSeat}\n` +
+                `Tickets: ${qty}\n` +
+                `Price per Ticket: RM ${parsedShow.price}\n` +
+                (isVIP ? `VIP Fee: RM 20 x ${qty}\n` : '') +
+                `Total: RM ${total}\n\n` +
+                `Do you want to proceed?`
+            );
 
-    // Load tickets
-    async function loadTickets() {
-      const res = await fetch('/tickets');
-      const tickets = await res.json();
+            if (!confirmBooking) return;
 
-      const ticketList = document.getElementById('ticketList');
-      ticketList.innerHTML = '';
-      tickets.forEach(t => {
+            const res = await fetch('/tickets', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    name,
+                    event,
+                    venue,
+                    datetime: parsedShow.datetime,
+                    price: parsedShow.price,
+                    seat: selectedSeat,
+                    quantity: qty,
+                    total,
+                    isVIP
+                })
+            });
+
+            const ticket = await res.json();
+            if (ticket.error) {
+                alert(ticket.error);
+                return;
+            }
+
+            alert(`Ticket booked!\nID: ${ticket.id}\nName: ${ticket.name}\nEvent: ${ticket.event}\nVenue: ${ticket.venue}\nSeat: ${ticket.seat}\nTickets: ${ticket.quantity}\nTotal: RM ${ticket.total}`);
+
+            loadTickets();
+        });
+
+async function loadTickets() {
+    const res = await fetch('/tickets');
+    const tickets = await res.json();
+
+    const ticketList = document.getElementById('ticketList');
+    ticketList.innerHTML = '';
+
+    tickets.forEach(ticket => {
         const li = document.createElement('li');
-        li.textContent = `🎫 ${t.name} | ${t.destination} | ${t.datetime} | RM${t.price} | Seat: ${t.seat}`;
-        const downloadBtn = document.createElement('button');
-        downloadBtn.textContent = 'Download PDF';
-        downloadBtn.onclick = () => {
-          window.location.href = `/tickets/${t.id}/download`;
+        li.textContent =
+            `ID: ${ticket.id}, Name: ${ticket.name}, Event: ${ticket.event}, Venue: ${ticket.venue}, ` +
+            `Date & Time: ${ticket.datetime}, Seat: ${ticket.seat}, Tickets: ${ticket.quantity}, ` +
+            `Total: RM ${ticket.total} `;
+
+        // cancel button
+        const cancelBtn = document.createElement('button');
+        cancelBtn.textContent = 'Cancel';
+        cancelBtn.style.marginLeft = '10px';
+        cancelBtn.onclick = async () => {
+            if (confirm(`Cancel ticket ID ${ticket.id}?`)) {
+                await fetch(`/tickets/${ticket.id}`, { method: 'DELETE' });
+                loadTickets();
+            }
         };
-        li.appendChild(downloadBtn);
+
+        li.appendChild(cancelBtn);
         ticketList.appendChild(li);
-      });
+    });
 
-      // Mark occupied seats only for selected destination & time
-      document.querySelectorAll('.seat').forEach(s => s.classList.remove('occupied'));
+    // mark occupied seats
+    document.querySelectorAll('.seat').forEach(s => s.classList.remove('occupied'));
 
-      const destination = document.getElementById('destination').value;
-      const slotValue = document.getElementById('timePrice').value;
-      if (destination && slotValue) {
+    const event = document.getElementById('event').value;
+    const venue = document.getElementById('venue').value;
+    const slotValue = document.getElementById('timePrice').value;
+    if (event && venue && slotValue) {
         const slot = JSON.parse(slotValue);
         tickets.forEach(t => {
-          if (t.destination === destination && t.datetime === slot.datetime) {
-            const seatEl = [...document.querySelectorAll('.seat')].find(s => s.textContent === t.seat);
-            if (seatEl) seatEl.classList.add('occupied');
-          }
+            if (t.event === event && t.venue === venue && t.datetime === slot.datetime) {
+                const seatEl = [...document.querySelectorAll('.seat')].find(s => s.textContent === t.seat);
+                if (seatEl) seatEl.classList.add('occupied');
+            }
         });
-      }
     }
-    // Initialize
-    buildSeatMap();
-    loadDestinations();
-    loadTickets();
-  </script>
+}
+
+        loadEvents();
+        buildSeatMap();
+        loadTickets();
+    </script>
 </body>
 </html>
